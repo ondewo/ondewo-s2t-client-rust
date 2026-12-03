@@ -47,7 +47,7 @@ or declare it in your `Cargo.toml`:
 
 ```toml
 [dependencies]
-ondewo-s2t-client = "7.5"
+ondewo-s2t-client = "7.7"
 tonic = "0.14"
 tokio = { version = "1", features = ["full"] }
 ```

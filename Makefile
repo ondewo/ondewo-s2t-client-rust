@@ -40,11 +40,11 @@ export
 
 # MUST BE THE SAME AS THE S2T API IN MAJOR AND MINOR VERSION NUMBER
 # example: API 2.9.0 --> Client 2.9.X
-ONDEWO_S2T_VERSION=7.6.2
+ONDEWO_S2T_VERSION=7.7.0
 
 # Submodule pins - `make checkout_defined_submodule_versions` checks out exactly these.
 # Pin the API to `tags/<api version>` before cutting a release; a branch is for development only.
-ONDEWO_S2T_API_GIT_BRANCH=tags/7.6.0
+ONDEWO_S2T_API_GIT_BRANCH=tags/7.7.0
 # The compiler has to be 5.15.4 or newer: 5.15.4 pre-warms tonic tls-native-roots, which
 # src/channel.rs needs, and an image older than 5.15.2 builds its crate without the README.md
 # that Cargo.toml's `readme` names (generate_ondewo_protos stages it).
