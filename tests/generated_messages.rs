@@ -56,6 +56,7 @@ fn sample_transcription() -> s2t::Transcription {
             confidence: 0.31,
             words: Vec::new(),
         }],
+        detected_language: "de".to_string(),
     }
 }
 
@@ -312,6 +313,7 @@ fn a_nested_and_repeated_message_round_trips() {
         ],
         time: 0.42,
         audio_uuid: "audio-uuid-1".to_string(),
+        processing_metrics: None,
     };
 
     let parsed = s2t::TranscribeFileResponse::decode(response.encode_to_vec().as_slice()).unwrap();

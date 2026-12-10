@@ -36,7 +36,7 @@ ONDEWO_S2T_VERSION=7.6.2
 
 # Submodule pins - `make checkout_defined_submodule_versions` checks out exactly these.
 # Pin the API to `tags/<api version>` before cutting a release; a branch is for development only.
-ONDEWO_S2T_API_GIT_BRANCH=tags/7.6.0
+ONDEWO_S2T_API_GIT_BRANCH=c662c00bf3a58fd60df2f3034529c9b292c6e6c9
 # The compiler has to be 5.15.4 or newer: 5.15.4 pre-warms tonic tls-native-roots, which
 # src/channel.rs needs, and an image older than 5.15.2 builds its crate without the README.md
 # that Cargo.toml's `readme` names (generate_ondewo_protos stages it).

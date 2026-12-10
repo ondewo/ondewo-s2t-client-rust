@@ -101,6 +101,7 @@ fn transcribe(audio: &[u8]) -> s2t::Transcription {
             })
             .collect(),
         alternatives: Vec::new(),
+        detected_language: String::new(),
     }
 }
 
@@ -159,6 +160,7 @@ impl Speech2Text for FakeSpeech2Text {
                 .config
                 .and_then(|config| config.language)
                 .unwrap_or_else(|| "audio-uuid-1".to_string()),
+            processing_metrics: None,
         }))
     }
 
