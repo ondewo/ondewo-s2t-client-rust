@@ -80,7 +80,7 @@ pub struct TranscribeRequestConfig {
     #[prost(oneof="transcribe_request_config::OneofUtteranceDetection", tags="5")]
     pub oneof_utterance_detection: ::core::option::Option<transcribe_request_config::OneofUtteranceDetection>,
     /// Optional. Which method to be used for voice activity detection
-    #[prost(oneof="transcribe_request_config::VoiceActivityDetection", tags="6")]
+    #[prost(oneof="transcribe_request_config::VoiceActivityDetection", tags="6, 13")]
     pub voice_activity_detection: ::core::option::Option<transcribe_request_config::VoiceActivityDetection>,
     /// Optional. Specify which data to return
     #[prost(oneof="transcribe_request_config::OneofReturnOptions", tags="8")]
@@ -112,9 +112,23 @@ pub mod transcribe_request_config {
     /// Optional. Which method to be used for voice activity detection
     #[derive(Clone, PartialEq, ::prost::Oneof)]
     pub enum VoiceActivityDetection {
-        /// Voice activity detection with pyannote
+        /// Voice activity detection with pyannote. Applies when the voice activity detection of the pipeline is
+        /// Pyannote. On a pipeline whose voice activity detection is Silero the server ignores these options (it logs a
+        /// warning) and keeps the pipeline&apos;s Silero settings: send <code>silero</code> there.
         #[prost(message, tag="6")]
         Pyannote(super::Pyannote),
+        /// Voice activity detection with silero. Applies when the voice activity detection of the pipeline is
+        /// Silero (e.g. the native nemotron streaming pipelines). Each field that is set overrides the pipeline value
+        /// for this request, an unset optional field keeps the pipeline value: <code>threshold</code> (in \[0, 1\]),
+        /// <code>min_speech_duration_ms</code>, <code>min_silence_duration_ms</code> and <code>speech_pad_ms</code>
+        /// (each &gt;= 0); a value out of range is refused (INVALID_ARGUMENT). <code>min_silence_duration_ms</code> also
+        /// sets the silence after which the server ends an utterance and the lower bound of the hold after a turn
+        /// judged not finished, as <code>Pyannote.min_duration_off</code> does on a Pyannote pipeline. <code>model_name</code>,
+        /// <code>min_audio_size</code>, <code>triton_server_host</code> and <code>triton_server_port</code> are not read
+        /// from a request: the pipeline&apos;s are used. On a pipeline whose voice activity detection is Pyannote these
+        /// options are refused (INVALID_ARGUMENT): send <code>pyannote</code> there.
+        #[prost(message, tag="13")]
+        Silero(super::Silero),
     }
     /// Optional. Specify which data to return
     #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Oneof)]
