@@ -13,7 +13,11 @@ pub struct TranscribeRequestConfig {
     /// Optional. decoding type
     #[prost(enumeration="Decoding", tag="2")]
     pub decoding: i32,
-    /// Optional. Specify language of transcription to return
+    /// Optional. Specify language of transcription to return. For a multilingual acoustic model the language of the
+    /// audio: a locale such as &apos;de-DE&apos; (nemotron-3.5-asr-streaming: one of its 40 locales, or a bare code such
+    /// as &apos;de&apos;). Nemotron also takes &apos;auto&apos;: the model detects the language itself and every
+    /// transcription returns it in <code>Transcription.detected_language</code>. Unset: the language of the pipeline.
+    /// A language the acoustic model does not support is refused (INVALID_ARGUMENT).
     #[prost(string, optional, tag="9")]
     pub language: ::core::option::Option<::prost::alloc::string::String>,
     /// Optional. Specify task of s2t model, e.g. &apos;transcribe&apos; and &apos;translate&apos;
@@ -56,6 +60,16 @@ pub struct TranscribeRequestConfig {
     /// The default value is None.
     #[prost(message, optional, tag="12")]
     pub s2t_cloud_provider_config: ::core::option::Option<S2tCloudProviderConfig>,
+    /// Optional. The lookahead of a streaming acoustic model: its right attention context in encoder frames, which sets
+    /// the size of the audio chunk the model needs before it emits text, and so its latency (the larger, the more
+    /// accurate). nemotron-3.5-asr-streaming (pipelines of acoustic model type <code>nemotron_streaming</code>, and
+    /// type <code>parakeet</code> pipelines served by a nemotron Triton model) has 80 ms frames and supports
+    /// 0 (80 ms chunk), 1 (160 ms), 3 (320 ms), 6 (560 ms) and 13 (1120 ms). Unset: the lookahead of the pipeline.
+    /// A value the acoustic model does not support, or any value for an acoustic model without a lookahead, is
+    /// refused (INVALID_ARGUMENT). Not to be confused with <code>UtteranceDetectionOptions.min_audio_chunk_size</code>,
+    /// the cadence at which the server processes the audio of a stream.
+    #[prost(int64, optional, tag="20")]
+    pub acoustic_model_lookahead: ::core::option::Option<i64>,
     /// Optional. Language model name for decoding (in none, default will be taken from config file)
     #[prost(oneof="transcribe_request_config::OneofLanguageModelName", tags="3")]
     pub oneof_language_model_name: ::core::option::Option<transcribe_request_config::OneofLanguageModelName>,
@@ -66,7 +80,7 @@ pub struct TranscribeRequestConfig {
     #[prost(oneof="transcribe_request_config::OneofUtteranceDetection", tags="5")]
     pub oneof_utterance_detection: ::core::option::Option<transcribe_request_config::OneofUtteranceDetection>,
     /// Optional. Which method to be used for voice activity detection
-    #[prost(oneof="transcribe_request_config::VoiceActivityDetection", tags="6")]
+    #[prost(oneof="transcribe_request_config::VoiceActivityDetection", tags="6, 13")]
     pub voice_activity_detection: ::core::option::Option<transcribe_request_config::VoiceActivityDetection>,
     /// Optional. Specify which data to return
     #[prost(oneof="transcribe_request_config::OneofReturnOptions", tags="8")]
@@ -98,9 +112,23 @@ pub mod transcribe_request_config {
     /// Optional. Which method to be used for voice activity detection
     #[derive(Clone, PartialEq, ::prost::Oneof)]
     pub enum VoiceActivityDetection {
-        /// Voice activity detection with pyannote
+        /// Voice activity detection with pyannote. Applies when the voice activity detection of the pipeline is
+        /// Pyannote. On a pipeline whose voice activity detection is Silero the server ignores these options (it logs a
+        /// warning) and keeps the pipeline&apos;s Silero settings: send <code>silero</code> there.
         #[prost(message, tag="6")]
         Pyannote(super::Pyannote),
+        /// Voice activity detection with silero. Applies when the voice activity detection of the pipeline is
+        /// Silero (e.g. the native nemotron streaming pipelines). Each field that is set overrides the pipeline value
+        /// for this request, an unset optional field keeps the pipeline value: <code>threshold</code> (in \[0, 1\]),
+        /// <code>min_speech_duration_ms</code>, <code>min_silence_duration_ms</code> and <code>speech_pad_ms</code>
+        /// (each &gt;= 0); a value out of range is refused (INVALID_ARGUMENT). <code>min_silence_duration_ms</code> also
+        /// sets the silence after which the server ends an utterance and the lower bound of the hold after a turn
+        /// judged not finished, as <code>Pyannote.min_duration_off</code> does on a Pyannote pipeline. <code>model_name</code>,
+        /// <code>min_audio_size</code>, <code>triton_server_host</code> and <code>triton_server_port</code> are not read
+        /// from a request: the pipeline&apos;s are used. On a pipeline whose voice activity detection is Pyannote these
+        /// options are refused (INVALID_ARGUMENT): send <code>pyannote</code> there.
+        #[prost(message, tag="13")]
+        Silero(super::Silero),
     }
     /// Optional. Specify which data to return
     #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Oneof)]
@@ -256,6 +284,18 @@ pub struct TranscriptionReturnOptions {
     /// false: no decision is sent, exactly as before this field existed.
     #[prost(bool, tag="10")]
     pub return_turn_decisions: bool,
+    /// Optional. Whether the server reports what each of its processing steps measured and decided
+    /// (<code>ProcessingMetrics</code>): audio pre-processing, voice activity detection, acoustic model calls, word
+    /// timing, turn detection, target speaker detection, post-processing and the response itself, each with its
+    /// latency, its score and threshold where the component has one, and its decision. Used in TranscribeStream
+    /// (<code>TranscribeStreamResponse.processing_metrics</code>) and TranscribeFile
+    /// (<code>TranscribeFileResponse.processing_metrics</code>). Meant for diagnosis and benchmarks; the server measures
+    /// with timers only and makes no extra model call for it. Fixed per stream like
+    /// <code>return_end_of_speech_candidate</code>: a later <code>return_options</code> block replaces every return
+    /// option at once and must repeat this field. Defaults to false: no metrics are collected or sent, exactly as
+    /// before this field existed. (Field 10 is <code>return_turn_decisions</code> of ondewo-s2t-api 7.7.0.)
+    #[prost(bool, tag="11")]
+    pub return_processing_metrics: bool,
 }
 /// Configuration of the options to detect utterances
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -345,6 +385,13 @@ pub struct Transcription {
     /// List of alternative transcriptions, confidence scores, words timings and alternative words
     #[prost(message, repeated, tag="4")]
     pub alternatives: ::prost::alloc::vec::Vec<TranscriptionAlternative>,
+    /// The language the acoustic model detected in the audio of this transcription, as a locale such as
+    /// &apos;de-DE&apos;. Set by acoustic models that detect the language (nemotron-3.5-asr-streaming, mainly with
+    /// <code>TranscribeRequestConfig.language</code> &apos;auto&apos;: the language of the last sentence it
+    /// finished, after its terminal punctuation). Empty when the model detected none (e.g. no sentence finished yet in
+    /// a non-final transcription) or does not detect languages.
+    #[prost(string, tag="20")]
+    pub detected_language: ::prost::alloc::string::String,
 }
 /// The alternative transcription message
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -459,6 +506,15 @@ pub struct TranscribeStreamResponse {
     /// otherwise.
     #[prost(message, optional, tag="10")]
     pub turn_decision: ::core::option::Option<TurnDecision>,
+    /// What the server's processing steps measured and decided for this response. Sent only when the request set
+    /// <code>TranscriptionReturnOptions.return_processing_metrics</code>, on every response of the stream. A non-final
+    /// response carries the steps recorded since the previous response; a final carries every step of its utterance,
+    /// i.e. every step since the previous final, including those already sent on the utterance's non-final responses,
+    /// so a final alone describes its utterance completely. Steps of chunks that sent no response (silence between
+    /// utterances, a buffered chunk) are carried by the next response. Unset otherwise. (Field 10 is
+    /// <code>turn_decision</code> of ondewo-s2t-api 7.7.0.)
+    #[prost(message, optional, tag="11")]
+    pub processing_metrics: ::core::option::Option<ProcessingMetrics>,
     /// The configuration to override the default configuration
     #[prost(oneof="transcribe_stream_response::OneofConfig", tags="8")]
     pub oneof_config: ::core::option::Option<transcribe_stream_response::OneofConfig>,
@@ -647,6 +703,73 @@ pub struct TranscribeFileResponse {
     /// id of the transcribed audio file
     #[prost(string, tag="3")]
     pub audio_uuid: ::prost::alloc::string::String,
+    /// What the server's processing steps measured and decided for this file: every step of the request. Sent only
+    /// when the request set <code>TranscriptionReturnOptions.return_processing_metrics</code>; unset otherwise.
+    #[prost(message, optional, tag="4")]
+    pub processing_metrics: ::core::option::Option<ProcessingMetrics>,
+}
+// ///////////////////////
+// PROCESSING METRICS  //
+// ///////////////////////
+
+/// ProcessingMetrics are the measurements and decisions of the server's processing steps for one response (<code>TranscribeStreamResponse.processing_metrics</code>, <code>TranscribeFileResponse.processing_metrics</code>), requested with <code>TranscriptionReturnOptions.return_processing_metrics</code>. Each step is one call of one component, in the order the server ran them. The server collects them with timers only, at no extra model call.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ProcessingMetrics {
+    /// The steps, in the order they started. Which steps a response carries: see the field that holds this message.
+    #[prost(message, repeated, tag="1")]
+    pub steps: ::prost::alloc::vec::Vec<ProcessingStep>,
+    /// Steps recorded but not sent, because the steps of one utterance exceeded the server's cap (the oldest ones are
+    /// dropped first, e.g. voice activity searches of a long silence). 0 normally.
+    #[prost(int32, tag="2")]
+    pub dropped_steps: i32,
+    /// Seconds of audio the server had received when it built this response (TranscribeFile: the file's duration).
+    #[prost(double, tag="3")]
+    pub audio_received_seconds: f64,
+    /// Seconds since the request started (the stream's first request, or the file request) when the server built
+    /// this response. For a client that streams in real time, <code>elapsed_seconds - audio_received_seconds</code> is
+    /// how far the server lags behind the audio.
+    #[prost(double, tag="4")]
+    pub elapsed_seconds: f64,
+}
+/// ProcessingStep is one call of one processing component of the server: what it took, what it scored and what it decided. The component and step names and the decision values are listed in the ondewo-s2t documentation (<code>docs/PROCESSING_METRICS.md</code>); a newer server may add names, so a client must accept unknown ones.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ProcessingStep {
+    /// The component, e.g. <code>preprocessing</code>, <code>vad</code>, <code>acoustic_model</code>,
+    /// <code>word_timing</code>, <code>turn_detection</code>, <code>target_speaker_detection</code>,
+    /// <code>postprocessing</code>, <code>utterance</code>, <code>response</code>.
+    #[prost(string, tag="1")]
+    pub component: ::prost::alloc::string::String,
+    /// The step within the component, e.g. <code>end_search</code> of <code>vad</code>, <code>partial</code> or
+    /// <code>final</code> of <code>acoustic_model</code>, <code>verdict</code> of <code>turn_detection</code>.
+    #[prost(string, tag="2")]
+    pub step: ::prost::alloc::string::String,
+    /// Seconds of audio of the stream the server had processed when the step ran (the end of the newest processed
+    /// chunk; TranscribeFile: the file's duration).
+    #[prost(double, tag="3")]
+    pub stream_time_seconds: f64,
+    /// When the step started, in seconds since the request started.
+    #[prost(double, tag="4")]
+    pub start_seconds: f64,
+    /// How long the step took, in milliseconds (wall clock, including waiting for a remote model).
+    #[prost(double, tag="5")]
+    pub duration_ms: f64,
+    /// The component's score where it has one: the end-of-turn probability of a turn detector, the speaker
+    /// similarity of target speaker detection, the confidence of an acoustic model that returns one. Unset otherwise.
+    #[prost(double, optional, tag="6")]
+    pub score: ::core::option::Option<f64>,
+    /// The threshold the score was compared with, where the decision is a threshold on the score. Unset otherwise.
+    #[prost(double, optional, tag="7")]
+    pub threshold: ::core::option::Option<f64>,
+    /// What the step decided, e.g. <code>found</code> / <code>not_found</code> (voice activity detection),
+    /// <code>finished</code> / <code>not_finished</code> (turn detection), <code>accepted</code> /
+    /// <code>rejected</code> (target speaker detection), <code>changed</code> / <code>unchanged</code>
+    /// (post-processing). Empty for a step that only measures.
+    #[prost(string, tag="8")]
+    pub decision: ::prost::alloc::string::String,
+    /// Further measurements of the step as text, e.g. <code>audio_seconds</code>, <code>model</code>,
+    /// <code>boundary_seconds</code>. Never the transcription or any other content of the caller's speech.
+    #[prost(map="string, string", tag="9")]
+    pub details: ::std::collections::HashMap<::prost::alloc::string::String, ::prost::alloc::string::String>,
 }
 // ////////////////////
 // GET S2T PIPELINE //
@@ -805,7 +928,7 @@ pub struct S2tInference {
     pub inference_backend: i32,
 }
 /// AcousticModels contains information about different types of acoustic models.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct AcousticModels {
     /// Type of the acoustic model.
     #[prost(string, tag="1")]
@@ -837,6 +960,10 @@ pub struct AcousticModels {
     /// Configuration for the Parakeet model.
     #[prost(message, optional, tag="10")]
     pub parakeet: ::core::option::Option<Parakeet>,
+    /// Configuration for native cache-aware streaming of nemotron-3.5-asr-streaming (acoustic model type
+    /// <code>nemotron_streaming</code>). Set only on a pipeline of that type; unset on every other pipeline.
+    #[prost(message, optional, tag="11")]
+    pub nemotron_streaming: ::core::option::Option<NemotronStreaming>,
 }
 /// S2tCloudServiceAmazon message contains settings for the Amazon web service Cloud service inference.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1045,6 +1172,60 @@ pub struct Parakeet {
     /// Port number of triton inference server that serves the Parakeet model
     #[prost(int64, tag="5")]
     pub triton_server_port: i64,
+}
+/// NemotronStreaming contains the configuration of native cache-aware streaming of nemotron-3.5-asr-streaming on Triton (acoustic model type <code>nemotron_streaming</code>): a stream keeps one Triton sequence per utterance open on the streaming model and sends every audio chunk to it once, instead of re-transcribing the growing utterance. The offline model serves everything else: the fallback when a sequence fails, the word timings of a final, and the non-streaming endpoints. Both models must be served by the same Triton inference server.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct NemotronStreaming {
+    /// Name of the Triton streaming model (sequence batcher; inputs <code>audio_chunk</code>, <code>language</code>,
+    /// <code>lookahead</code>, output <code>transcription</code>: the whole text of the sequence so far, and
+    /// optionally <code>detected_language</code>).
+    #[prost(string, tag="1")]
+    pub triton_model_name: ::prost::alloc::string::String,
+    /// Version of the Triton streaming model. Unset: &quot;1&quot;.
+    #[prost(string, optional, tag="2")]
+    pub triton_model_version: ::core::option::Option<::prost::alloc::string::String>,
+    /// Name of the Triton offline model, with the input and output contract of the Parakeet model.
+    #[prost(string, tag="3")]
+    pub offline_triton_model_name: ::prost::alloc::string::String,
+    /// Version of the Triton offline model. Unset: &quot;1&quot;.
+    #[prost(string, optional, tag="4")]
+    pub offline_triton_model_version: ::core::option::Option<::prost::alloc::string::String>,
+    /// Timeout in seconds for checking the status of both models at start-up. Unset: 2.
+    #[prost(int64, optional, tag="5")]
+    pub check_status_timeout: ::core::option::Option<i64>,
+    /// Host name of the triton inference server that serves both models
+    #[prost(string, tag="6")]
+    pub triton_server_host: ::prost::alloc::string::String,
+    /// Port number of the triton inference server that serves both models. Unset: 8001.
+    #[prost(int64, optional, tag="7")]
+    pub triton_server_port: ::core::option::Option<i64>,
+    /// Language prompt sent at the start of each sequence: a locale of the model (BCP-47, e.g. &apos;de-DE&apos;)
+    /// or &apos;auto&apos;. Unset: &apos;de-DE&apos;. A request overrides it with
+    /// <code>TranscribeRequestConfig.language</code>.
+    #[prost(string, optional, tag="8")]
+    pub language: ::core::option::Option<::prost::alloc::string::String>,
+    /// Right context of the streaming model in 80 ms frames (0, 1, 3, 6 or 13; chunks of 80, 160, 320, 560 or
+    /// 1120 ms), sent at the start of each sequence. Unset: the default of the model. A request overrides it with
+    /// <code>TranscribeRequestConfig.acoustic_model_lookahead</code>.
+    #[prost(int64, optional, tag="9")]
+    pub lookahead: ::core::option::Option<i64>,
+    /// Where the word timings of a final come from: &apos;offline&apos; (one offline transcription of the utterance,
+    /// run concurrently with the end of the sequence, only when the client asks for word timings) or
+    /// &apos;none&apos; (no word timings). Unset: &apos;offline&apos;.
+    #[prost(string, optional, tag="10")]
+    pub word_timing: ::core::option::Option<::prost::alloc::string::String>,
+    /// Take the text of every final from the offline transcription too (one offline call per final, whether or not
+    /// word timings are asked for). Defaults to false: the final is the text of the streaming model.
+    #[prost(bool, tag="11")]
+    pub final_from_offline: bool,
+    /// Emit a non-final transcription at most once per <code>transcribe_not_final_period_seconds</code> of audio.
+    /// Defaults to false: a non-final transcription after every processed audio chunk whose text changed.
+    #[prost(bool, tag="12")]
+    pub apply_transcribe_not_final_period: bool,
+    /// Client timeout in seconds of one request to the streaming model; a timeout counts as a failure of the
+    /// sequence (fallback to the offline model). Must be positive. Unset: 10.
+    #[prost(float, optional, tag="13")]
+    pub request_timeout_seconds: ::core::option::Option<f32>,
 }
 /// PtFiles contains information about PT files.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
