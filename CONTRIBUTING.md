@@ -46,6 +46,10 @@ there is discarded by the next generation run and must never be committed on its
 - A change to the **hand-written** surface belongs here, under `src/` beside `src/api`, and its
   module has to be declared in the crate barrel `src/lib.rs` or consumers cannot reach it.
 
+Code and tests build a generated message with `..Default::default()` after the fields they set:
+a struct literal that names every field stops compiling as soon as the API adds a field to that
+message.
+
 ## Before you open a pull request
 
 Run the same gates CI runs:

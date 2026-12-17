@@ -98,9 +98,11 @@ fn transcribe(audio: &[u8]) -> s2t::Transcription {
                 word: format!("byte-{byte}"),
                 confidence: 0.9,
                 word_alternatives: Vec::new(),
+                ..Default::default()
             })
             .collect(),
         alternatives: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -113,6 +115,7 @@ fn pipeline(id: &str, turn_detection_active: Option<bool>) -> s2t::Speech2TextCo
             pipeline_owner: "ondewo".to_string(),
             domain: "general".to_string(),
             comments: String::new(),
+            ..Default::default()
         }),
         active: true,
         streaming_server: Some(s2t::StreamingServer {
@@ -127,6 +130,7 @@ fn pipeline(id: &str, turn_detection_active: Option<bool>) -> s2t::Speech2TextCo
                 }),
                 ..Default::default()
             }),
+            ..Default::default()
         }),
         ..Default::default()
     }
@@ -159,6 +163,7 @@ impl Speech2Text for FakeSpeech2Text {
                 .config
                 .and_then(|config| config.language)
                 .unwrap_or_else(|| "audio-uuid-1".to_string()),
+            ..Default::default()
         }))
     }
 
@@ -212,7 +217,10 @@ impl Speech2Text for FakeSpeech2Text {
         let config = request.into_inner();
         let id = config.id.clone();
         self.pipelines.lock().unwrap().insert(id.clone(), config);
-        Ok(Response::new(s2t::S2tPipelineId { id }))
+        Ok(Response::new(s2t::S2tPipelineId {
+            id,
+            ..Default::default()
+        }))
     }
 
     async fn delete_s2t_pipeline(
@@ -250,6 +258,7 @@ impl Speech2Text for FakeSpeech2Text {
         pipeline_configs.sort_by(|left, right| left.id.cmp(&right.id));
         Ok(Response::new(s2t::ListS2tPipelinesResponse {
             pipeline_configs,
+            ..Default::default()
         }))
     }
 
@@ -260,6 +269,7 @@ impl Speech2Text for FakeSpeech2Text {
         self.record(&request);
         Ok(Response::new(s2t::ListS2tLanguagesResponse {
             languages: vec!["de".to_string(), "en".to_string()],
+            ..Default::default()
         }))
     }
 
@@ -270,6 +280,7 @@ impl Speech2Text for FakeSpeech2Text {
         self.record(&request);
         Ok(Response::new(s2t::ListS2tDomainsResponse {
             domains: vec!["general".to_string()],
+            ..Default::default()
         }))
     }
 
@@ -280,6 +291,7 @@ impl Speech2Text for FakeSpeech2Text {
         self.record(&request);
         Ok(Response::new(s2t::S2tGetServiceInfoResponse {
             version: "7.5.0".to_string(),
+            ..Default::default()
         }))
     }
 
@@ -296,8 +308,10 @@ impl Speech2Text for FakeSpeech2Text {
                 .map(|pipeline_id| s2t::LanguageModelPipelineId {
                     pipeline_id,
                     model_names: vec!["default".to_string()],
+                    ..Default::default()
                 })
                 .collect(),
+            ..Default::default()
         }))
     }
 
@@ -340,6 +354,7 @@ impl Speech2Text for FakeSpeech2Text {
         self.record(&request);
         Ok(Response::new(s2t::ListS2tNormalizationPipelinesResponse {
             s2t_normalization_pipelines: vec![request.into_inner().language],
+            ..Default::default()
         }))
     }
 }
@@ -386,6 +401,7 @@ async fn a_unary_call_round_trips_through_the_generated_client_and_server() {
                 decoding: s2t::Decoding::BeamSearch as i32,
                 ..Default::default()
             }),
+            ..Default::default()
         })
         .await
         .expect("TranscribeFile must succeed")
@@ -446,12 +462,14 @@ async fn the_streaming_rpc_carries_every_chunk_in_both_directions() {
                 ..Default::default()
             }),
             mute_audio: false,
+            ..Default::default()
         },
         s2t::TranscribeStreamRequest {
             audio_chunk: vec![0x03],
             end_of_stream: true,
             config: None,
             mute_audio: false,
+            ..Default::default()
         },
     ];
 
@@ -492,6 +510,7 @@ async fn a_server_error_reaches_the_client_as_its_status() {
     let error = client
         .get_s2t_pipeline(s2t::S2tPipelineId {
             id: MISSING_PIPELINE.to_string(),
+            ..Default::default()
         })
         .await
         .expect_err("GetS2tPipeline must report the missing pipeline");
@@ -526,6 +545,7 @@ async fn every_declared_service_method_exists_and_is_routable() {
     client
         .get_s2t_pipeline(s2t::S2tPipelineId {
             id: "routable".to_string(),
+            ..Default::default()
         })
         .await
         .expect("GetS2tPipeline");
@@ -540,6 +560,7 @@ async fn every_declared_service_method_exists_and_is_routable() {
     client
         .delete_s2t_pipeline(s2t::S2tPipelineId {
             id: "routable".to_string(),
+            ..Default::default()
         })
         .await
         .expect("DeleteS2tPipeline");
@@ -609,6 +630,7 @@ async fn the_pipeline_rpcs_operate_on_the_same_state() {
     client
         .delete_s2t_pipeline(s2t::S2tPipelineId {
             id: "de_DE_ondewo".to_string(),
+            ..Default::default()
         })
         .await
         .expect("DeleteS2tPipeline");
@@ -616,6 +638,7 @@ async fn the_pipeline_rpcs_operate_on_the_same_state() {
     let error = client
         .get_s2t_pipeline(s2t::S2tPipelineId {
             id: "de_DE_ondewo".to_string(),
+            ..Default::default()
         })
         .await
         .expect_err("the deleted pipeline must be gone");

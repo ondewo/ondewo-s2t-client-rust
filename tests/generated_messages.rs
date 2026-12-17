@@ -41,7 +41,9 @@ fn sample_transcription() -> s2t::Transcription {
                 word_alternatives: vec![s2t::WordAlternative {
                     word: "guetn".to_string(),
                     confidence: 0.05,
+                    ..Default::default()
                 }],
+                ..Default::default()
             },
             s2t::WordDetail {
                 start_time: 0.4,
@@ -49,13 +51,16 @@ fn sample_transcription() -> s2t::Transcription {
                 word: "tag".to_string(),
                 confidence: 0.91,
                 word_alternatives: Vec::new(),
+                ..Default::default()
             },
         ],
         alternatives: vec![s2t::TranscriptionAlternative {
             transcript: "guten tach".to_string(),
             confidence: 0.31,
             words: Vec::new(),
+            ..Default::default()
         }],
+        ..Default::default()
     }
 }
 
@@ -225,6 +230,7 @@ fn a_map_field_round_trips() {
 fn decoding_skips_an_unknown_field() {
     let mut bytes = s2t::S2tPipelineId {
         id: "de_DE_ondewo".to_string(),
+        ..Default::default()
     }
     .encode_to_vec();
     // tag 999, wire type 0 (varint), value 1
@@ -242,6 +248,7 @@ fn decoding_rejects_a_truncated_message() {
         pipeline_owner: "ondewo".to_string(),
         domain: "general".to_string(),
         comments: "the default german pipeline".to_string(),
+        ..Default::default()
     }
     .encode_to_vec();
     let truncated = &bytes[..bytes.len() - 1];
@@ -312,6 +319,7 @@ fn a_nested_and_repeated_message_round_trips() {
         ],
         time: 0.42,
         audio_uuid: "audio-uuid-1".to_string(),
+        ..Default::default()
     };
 
     let parsed = s2t::TranscribeFileResponse::decode(response.encode_to_vec().as_slice()).unwrap();
@@ -354,7 +362,7 @@ fn a_oneof_round_trips_as_the_variant_that_was_set() {
                 "a presence field inside a oneof must keep its presence too"
             );
         }
-        None => panic!("the oneof variant that was set must come back set"),
+        _ => panic!("the oneof variant that was set must come back set"),
     }
 
     assert_eq!(

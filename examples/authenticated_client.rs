@@ -59,6 +59,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 language: env::var("ONDEWO_S2T_LANGUAGE").ok(),
                 ..Default::default()
             }),
+            ..Default::default()
         })
         .await?
         .into_inner();
